@@ -2,6 +2,16 @@
 
 Minimal, reproducible kernel patches, device-tree updates, firmware setup, and eMMC boot notes to get full hardware support on **Skyworth E900V22C** (Amlogic **S905L3A** / G12A) TV boxes running **Armbian 27.02 Noble (`6.12.122-ophub`)** directly from onboard eMMC.
 
+## Live Boot Demo (Standalone eMMC)
+
+<p align="center">
+  <img src="assets/boot-demo.jpg" alt="Standalone eMMC boot on S905L3A E900V22C" width="520" />
+</p>
+
+<p align="center">
+  <sub>Standalone boot from onboard eMMC (no USB drive): 4-core Cortex-A53 @ 1.91 GHz, 28.0 °C, 251M / 1.9G RAM (12%), 949M / 6.4G eMMC (15%), Wi-Fi &amp; Bluetooth 5.0 online, minimal HDMI console prompt.</sub>
+</p>
+
 ## Verified Features
 
 - **Wi-Fi (UNISOC UWE5621DS, dual-band 2.4 GHz / 5 GHz)**: Auto-initializes at cold boot, scans both 2.4 GHz and 5 GHz APs, connects automatically (including hidden SSIDs).
@@ -64,6 +74,8 @@ Every single issue below was traced directly to source code and verified on real
 ├── scripts/
 │   ├── patch-dtb.sh
 │   └── setup-firmware-links.sh
+├── assets/
+│   └── boot-demo.jpg
 └── extras/
     ├── 10-custom-motd.sh
     └── 99-s905l3a-prompt.sh
