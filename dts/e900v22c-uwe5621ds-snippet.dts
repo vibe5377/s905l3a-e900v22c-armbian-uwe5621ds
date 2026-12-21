@@ -24,6 +24,8 @@
 	/* MUST keep amlogic,dram-access-quirk on G12A; removing it breaks SDIO enumeration */
 	amlogic,dram-access-quirk;
 	cap-sdio-irq;
+	/* Lower from 100 MHz to 50 MHz for SDIO stability under sustained load */
+	max-frequency = <50000000>;
 
 	wifi@1 {
 		compatible = "sprd,unisoc-wifi";

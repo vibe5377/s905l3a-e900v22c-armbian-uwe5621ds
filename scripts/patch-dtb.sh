@@ -25,8 +25,9 @@ fdtput -t s "$tmp" "$pwm" pinctrl-names default
 fdtput -t i "$tmp" "$pwm" pinctrl-0 "$(fdtget "$tmp" "$pin" phandle)"
 fdtput -t s "$tmp" "$pwm" status okay
 
-# 2. Enable in-band SDIO IRQ (keep amlogic,dram-access-quirk intact)
+# 2. Enable in-band SDIO IRQ and lower clock to 50 MHz (keep amlogic,dram-access-quirk intact)
 fdtput "$tmp" "$mmc" cap-sdio-irq
+fdtput -t u "$tmp" "$mmc" max-frequency 50000000
 
 # 3. Add SDIO Wi-Fi child node
 wifi="${mmc}/wifi@1"

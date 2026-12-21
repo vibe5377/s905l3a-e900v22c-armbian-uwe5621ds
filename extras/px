@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Opt-in HTTP proxy command prefix (does not affect shell defaults).
+# Override with PX_PROXY_URL or edit the default below to match your LAN proxy.
+PROXY_URL="${PX_PROXY_URL:-http://your-proxy-host.local:1082}"
+NO_PROXY_VAL="localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,*.local"
+PROXY_ENV=(
+  "http_proxy=$PROXY_URL" "https_proxy=$PROXY_URL"
+  "HTTP_PROXY=$PROXY_URL" "HTTPS_PROXY=$PROXY_URL"
+  "all_proxy=$PROXY_URL" "ALL_PROXY=$PROXY_URL"
+  "no_proxy=$NO_PROXY_VAL" "NO_PROXY=$NO_PROXY_VAL"
+)
+
+if [ $# -eq 0 ]; then
+  echo "Testing proxy: $PROXY_URL"
+  curl -I -sS --max-time 6 -x "$PROXY_URL" https://www.google.com | head -n 5
+  echo ""
+  echo "Usage: px <command...>   (alias: proxy)"
+  echo "  px curl -I https://www.google.com"
+  echo "  px sudo apt update"
+  echo "  px git clone https://github.com/..."
+  exit 0
+fi
+
+if [ "$1" = "sudo" ]; then
+  shift
+  SUDO_OPTS=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -u|-g|-C|-D|-p|-R|-t|-U)
+        SUDO_OPTS+=("$1" "$2")
+        shift 2
+        ;;
+      -*)
+        SUDO_OPTS+=("$1")
+        shift
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  exec sudo "${SUDO_OPTS[@]}" env "${PROXY_ENV[@]}" "$@"
+fi
+
+exec env "${PROXY_ENV[@]}" "$@"
