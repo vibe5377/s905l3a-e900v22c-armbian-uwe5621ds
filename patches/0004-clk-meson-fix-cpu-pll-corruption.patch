@@ -1,0 +1,84 @@
+From a565604fd7a50de6aac72a253710d2f345e71060 Mon Sep 17 00:00:00 2001
+From: ophub <68696949+ophub@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 12:49:42 +0800
+Subject: [PATCH] clk: meson: fix CPU PLL corruption from bypass_clk_disable
+
+Commit 7ee09897b108 ("clk: meson: add GXLX4 clocks and W152D USB clock
+support") introduced a vendor global "int bypass_clk_disable = 1" that
+makes meson_clk_pll_disable(), meson_secure_pll_v2_disable(),
+clk_regmap_gate_disable() and sclk_div_disable() no-ops on every Amlogic
+SoC, not just GXLX4.
+
+With PLL disable bypassed, meson_clk_pll_set_rate() writes new m/n values
+into a still-running PLL, and meson_clk_pll_enable() then returns early
+because clk_hw_is_enabled() is true, skipping the reset and lock wait.
+On S905X2 (G12A), where sys_pll_dco feeds the CPU through
+meson_clk_pll_ops, cpufreq then runs the CPU from an unlocked PLL and the
+box crashes with random memory corruption during or shortly after boot.
+
+Default bypass_clk_disable to 0 so the normal PLL/gate/divider disable
+paths run again. The switch and all call sites are kept, so a platform
+that still needs it can re-enable it.
+
+The GXLX4 AXI bus relied on this global switch to stay enabled: its final
+axi_clk mux is enabled by the bootloader, has no consumer in the device
+tree, and only its parents axi_clk_0/1 were marked CLK_IS_CRITICAL. Since
+CLK_IS_CRITICAL does not propagate down to the mux, clk_disable_unused()
+would gate it and stop the AXI bus. Mark axi_clk itself CLK_IS_CRITICAL,
+matching how A1 protects its sys bus clock, so W152D keeps working without
+the global bypass.
+
+Fixes: 7ee09897b108 ("clk: meson: add GXLX4 clocks and W152D USB clock support")
+Reported-by: NickRHill <https://github.com/ophub/amlogic-s9xxx-armbian/issues/3832>
+Link: https://github.com/ophub/amlogic-s9xxx-armbian/issues/3832
+---
+ drivers/clk/meson/clk-regmap.c | 17 +++++++++++++++--
+ drivers/clk/meson/gxlx4.c      | 10 +++++++++-
+ 2 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/clk/meson/clk-regmap.c b/drivers/clk/meson/clk-regmap.c
+index 4c8188c09..39ddeeed1 100644
+--- a/drivers/clk/meson/clk-regmap.c
++++ b/drivers/clk/meson/clk-regmap.c
+@@ -386,5 +386,18 @@ MODULE_DESCRIPTION("Amlogic regmap backed clock driver");
+ MODULE_AUTHOR("Jerome Brunet <jbrunet@baylibre.com>");
+ MODULE_LICENSE("GPL v2");
+ 
+-/* vendor-tree global (extern in clk-regmap.h) */
+-int bypass_clk_disable = 1;
++/*
++ * vendor-tree global (extern in clk-regmap.h)
++ *
++ * Default to 0 so that meson_clk_pll_disable(), meson_secure_pll_v2_disable(),
++ * clk_regmap_gate_disable() and sclk_div_disable() perform their normal
++ * hardware operations. Leaving this at 1 keeps every Amlogic CPU PLL enabled
++ * across rate changes, so meson_clk_pll_set_rate() writes new m/n values into a
++ * running PLL and meson_clk_pll_enable() then returns early without resetting
++ * the PLL or waiting for lock. On S905X2 (G12A) that makes cpufreq feed the CPU
++ * from an unlocked PLL and causes random memory corruption at boot.
++ *
++ * Clocks that genuinely must stay enabled (e.g. the GXLX4 AXI bus) are marked
++ * CLK_IS_CRITICAL / CLK_IGNORE_UNUSED instead of relying on this global switch.
++ */
++int bypass_clk_disable = 0;
+diff --git a/drivers/clk/meson/gxlx4.c b/drivers/clk/meson/gxlx4.c
+index 3add87249..0869f1552 100644
+--- a/drivers/clk/meson/gxlx4.c
++++ b/drivers/clk/meson/gxlx4.c
+@@ -904,7 +904,15 @@ static struct clk_regmap gxlx4_axi_clk = {
+ 			&gxlx4_axi_clk_1.hw
+ 		},
+ 		.num_parents = 2,
+-		.flags = CLK_SET_RATE_PARENT,
++		/*
++		 * Final AXI bus mux. axi_clk_0/1 are already CLK_IS_CRITICAL,
++		 * but that flag does not propagate to this mux: without its own
++		 * CLK_IS_CRITICAL, clk_disable_unused() would gate the mux and
++		 * stop the AXI bus even though its parents stay running. This
++		 * bus clock has no consumer in the device tree, so it must be
++		 * protected explicitly.
++		 */
++		.flags = CLK_SET_RATE_PARENT | CLK_IS_CRITICAL,
+ 	},
+ };
+ 

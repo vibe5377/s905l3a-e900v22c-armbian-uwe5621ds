@@ -1,0 +1,32 @@
+/*
+ * Device Tree additions for Skyworth E900V22C (Amlogic S905L3A / G12A)
+ * with onboard UNISOC UWE5621DS (Wi-Fi + Bluetooth 5.0 over SDIO).
+ *
+ * Apply to meson-g12a-s905l3a-e900v22c.dtb (see scripts/patch-dtb.sh or README.md).
+ */
+
+/ {
+	uwe-bsp {
+		compatible = "unisoc,uwe_bsp";
+		data-irq;
+	};
+};
+
+&pwm_ef {
+	pinctrl-0 = <&pwm_e_pins>;
+	pinctrl-names = "default";
+	clocks = <&xtal>;
+	clock-names = "clkin0";
+	status = "okay";
+};
+
+&sd_emmc_a {
+	/* MUST keep amlogic,dram-access-quirk on G12A; removing it breaks SDIO enumeration */
+	amlogic,dram-access-quirk;
+	cap-sdio-irq;
+
+	wifi@1 {
+		compatible = "sprd,unisoc-wifi";
+		reg = <1>;
+	};
+};

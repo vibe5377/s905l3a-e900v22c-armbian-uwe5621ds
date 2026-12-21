@@ -1,0 +1,27 @@
+From: vibe5377 <vibe5377@users.noreply.github.com>
+Subject: [PATCH 3/3] bluetooth: uwe5622: guard sunxi addr_mgt lookup with IS_BUILTIN
+
+When CONFIG_SUNXI_ADDR_MGT is built as a module, calling
+get_custom_mac_address() directly from sprdbt_tty.ko breaks modpost on
+non-Allwinner platforms. Guard both blocks with IS_BUILTIN().
+---
+--- a/drivers/net/wireless/uwe5622/tty-sdio/bt_init.c
++++ b/drivers/net/wireless/uwe5622/tty-sdio/bt_init.c
+@@ -64,7 +64,7 @@
+ MODULE_PARM_DESC(bdaddr,
+ 	"Bluetooth device address XX:XX:XX:XX:XX:XX (default: Allwinner addr_mgt \"bt\" address, else the one in bt_configure_pskey.ini)");
+ 
+-#if IS_ENABLED(CONFIG_SUNXI_ADDR_MGT)
++#if IS_BUILTIN(CONFIG_SUNXI_ADDR_MGT)
+ #include <linux/sunxi_addr.h>
+ #endif
+ 
+@@ -294,7 +294,7 @@
+ 		dev_warn(dev, "ignoring malformed bdaddr=\"%s\"\n", bdaddr);
+ 	}
+ 
+-#if IS_ENABLED(CONFIG_SUNXI_ADDR_MGT)
++#if IS_BUILTIN(CONFIG_SUNXI_ADDR_MGT)
+ 	/* fmt 1 = raw bytes; returns the address type (>= 0) on success */
+ 	if (get_custom_mac_address(1, "bt", (char *)addr) >= 0) {
+ 		dev_info(dev, "BD address %pM from addr_mgt\n", addr);
